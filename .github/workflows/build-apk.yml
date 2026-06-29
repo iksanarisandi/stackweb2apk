@@ -125,26 +125,50 @@ jobs:
           fi
           echo "HTML files extracted successfully"
 
-      - name: Ensure minimum assets size for HTML builds
+      - name: Ensure minimum assets size for HTML builds (target ≥ 20 MB on Play Store)
         if: env.BUILD_TYPE == 'html'
         run: |
+          # How Play Store size works (deep dive):
+          # - Play Store shows the per-device DOWNLOAD size of the AAB base split.
+          # - Files in app/src/main/assets/ ship in that base split, so every device
+          #   downloads them in full → they inflate the displayed size directly.
+          # - Random binary is INCOMPRESSIBLE, so it survives DEFLATE ~1:1 and maps
+          #   almost exactly to download size. It is also preserved verbatim by
+          #   aaptOptions.noCompress('bin') in build.gradle (belt & suspenders).
+          # - Note: zero-filled or sparse files would compress to ~nothing and
+          #   defeat this, so we MUST use /dev/urandom (not /dev/zero/truncate).
+          #
+          # Math: MIN_ASSETS_MB of incompressible assets + ~3-4 MB of app code
+          # (dex/res) yields a download size comfortably above the 20 MB floor.
+          # 24 MB was chosen for headroom; tune MIN_ASSETS_MB to change the floor.
+          MIN_ASSETS_MB=24
           ASSETS_DIR="webviewCatatUang/app/src/main/assets"
+          TARGET=$((MIN_ASSETS_MB * 1024 * 1024))
+
           CURRENT_SIZE=$(du -sb "$ASSETS_DIR" | cut -f1)
           CURRENT_MB=$((CURRENT_SIZE / 1024 / 1024))
-          TARGET=$((12 * 1024 * 1024))
-          echo "📦 Current assets: ${CURRENT_MB} MB"
+          echo "📦 Current assets: ${CURRENT_MB} MB (target floor: ${MIN_ASSETS_MB} MB)"
+
           if [ "$CURRENT_SIZE" -lt "$TARGET" ]; then
             NEEDED=$((TARGET - CURRENT_SIZE))
             NEEDED_MB=$((NEEDED / 1024 / 1024))
-            echo "➕ Adding ${NEEDED_MB} MB padding to ensure minimum app size on Play Store"
+            echo "➕ Adding ~${NEEDED_MB} MB incompressible padding (assets_padding.bin) → ${MIN_ASSETS_MB} MB assets floor"
             head -c $NEEDED /dev/urandom > "$ASSETS_DIR/assets_padding.bin"
-            echo "📋 Verifying padding file:"
-            ls -lh "$ASSETS_DIR/assets_padding.bin"
-            FINAL_SIZE=$(du -sb "$ASSETS_DIR" | cut -f1)
-            echo "📦 Final assets: $((FINAL_SIZE / 1024 / 1024)) MB"
           else
-            echo "✅ Assets already meet minimum size (${CURRENT_MB} MB)"
-            ls -lh "$ASSETS_DIR/"
+            echo "✅ Assets already exceed the floor (${CURRENT_MB} MB) — no padding needed"
+          fi
+
+          # Verification
+          FINAL_SIZE=$(du -sb "$ASSETS_DIR" | cut -f1)
+          FINAL_MB=$((FINAL_SIZE / 1024 / 1024))
+          echo "📦 Final assets size: ${FINAL_MB} MB"
+          echo "📋 Assets listing:"
+          ls -lh "$ASSETS_DIR/"
+          if [ "$FINAL_SIZE" -ge "$TARGET" ]; then
+            echo "✅ Asset floor satisfied → expected Play Store download size ≥ 20 MB"
+          else
+            echo "⚠️  Asset floor NOT met — investigate before uploading"
+            exit 1
           fi
 
       - name: Extract package name parts
@@ -516,6 +540,31 @@ jobs:
         run: |
           AAB_PATH=$(find webviewCatatUang/app/build/outputs/bundle/release -name "*.aab" | head -1)
           echo "aab_path=$AAB_PATH" >> $GITHUB_OUTPUT
+
+      - name: Report export artifact sizes (cek hasil AAB/APK)
+        if: always()
+        run: |
+          echo "═══════════ Export artifact sizes ═══════════"
+          APK_PATH="${{ steps.find_apk.outputs.apk_path }}"
+          AAB_PATH="${{ steps.find_aab.outputs.aab_path }}"
+          if [ -n "$APK_PATH" ] && [ -f "$APK_PATH" ]; then
+            APK_MB=$(($(stat -c%s "$APK_PATH") / 1024 / 1024))
+            echo "📦 APK  : ${APK_MB} MB  ($APK_PATH)"
+            ls -lh "$APK_PATH"
+          else
+            echo "📦 APK  : not built"
+          fi
+          if [ -n "$AAB_PATH" ] && [ -f "$AAB_PATH" ]; then
+            AAB_MB=$(($(stat -c%s "$AAB_PATH") / 1024 / 1024))
+            echo "📦 AAB  : ${AAB_MB} MB  ($AAB_PATH)"
+            ls -lh "$AAB_PATH"
+            echo "ℹ️  AAB file size is the publishing artifact. Play Store shows the per-device"
+            echo "    DOWNLOAD size (≈ incompressible assets + code), which the padding step targets."
+            echo "    For HTML builds the download size should be ≥ 20 MB."
+          else
+            echo "📦 AAB  : not built"
+          fi
+          echo "═══════════════════════════════════════════"
 
       - name: Upload APK to R2
         env:
