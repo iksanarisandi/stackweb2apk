@@ -22,14 +22,14 @@ Aplikasi Android WebView untuk [CatatUang](https://catat-uang-frontend.pages.dev
 |----------|-------|
 | Package Name | `com.catatung.app` |
 | Min SDK | Android 7.0 (API 24) |
-| Target SDK | Android 14 (API 34) |
+| Target SDK | Android 16 (API 36) |
 | Version | 1.0 |
 
 ## 🛠️ Tech Stack
 
 - **Language**: Kotlin
-- **Build System**: Gradle 8.10
-- **Android Gradle Plugin**: 8.5.2
+- **Build System**: Gradle 8.11.1
+- **Android Gradle Plugin**: 8.9.1
 - **Kotlin Version**: 1.9.24
 
 ## 📦 Dependencies

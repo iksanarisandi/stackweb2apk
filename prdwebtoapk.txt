@@ -82,7 +82,7 @@ text
 android-webview-template/
 ├── app/src/main/java/.../MainActivity.java (WebView + permissions)
 ├── app/src/main/res/drawable/ic_launcher.png
-├── app/build.gradle (minSdk 24, targetSdk 35)
+├── app/build.gradle (minSdk 24, targetSdk 36)
 ├── gradle.properties (signing config)
 └── GitHub Actions: build.yml (trigger via repository_dispatch)
 Admin Dashboard (WA 6282347303153)

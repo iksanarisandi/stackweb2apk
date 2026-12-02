@@ -76,6 +76,15 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
+      - name: Ensure Android platform 36 (compileSdk 36 support)
+        run: |
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --install "platforms;android-36" > /dev/null 2>&1 || true
+          fi
+          echo "Installed Android platforms:"
+          ls "${ANDROID_HOME}/platforms" || true
+
       - name: Download icon from API
         run: |
           mkdir -p webviewCatatUang/app/src/main/res/mipmap-xxxhdpi
@@ -279,11 +288,11 @@ jobs:
           }
           android {
               namespace '__PACKAGE_NAME__'
-              compileSdk 35
+              compileSdk 36
               defaultConfig {
                   applicationId "__PACKAGE_NAME__"
                   minSdk 24
-                  targetSdk 35
+                  targetSdk 36
                   versionCode __VERSION_CODE__
                   versionName "__VERSION_NAME__"
                   testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -402,7 +411,7 @@ jobs:
                   android:supportsRtl="true"
                   android:theme="@style/Theme.WebViewApp"
                   android:usesCleartextTraffic="true"
-                  tools:targetApi="35">
+                  tools:targetApi="36">
                   <activity
                       android:name=".MainActivity"
                       android:exported="true"
